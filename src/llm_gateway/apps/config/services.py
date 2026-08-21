@@ -1,7 +1,10 @@
+from decimal import Decimal
+
+from sqlalchemy import asc
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from llm_gateway.apps.config.models import Vendor, VendorTier
+from llm_gateway.apps.config.models import Vendor, VendorModel, VendorTier
 from llm_gateway.common.exceptions import (
     ResourceAlreadyExistException,
     ResourceNotFoundException,
@@ -123,61 +126,38 @@ class VendorTierService:
         return vendor_tier is not None
 
     @staticmethod
-    async def get_vendor_tiers(
-        *, vendor_id: int, session: AsyncSession
-    ) -> list[VendorTier]:
-        statement = (
-            select(VendorTier)
-            .where(VendorTier.vendor_id == vendor_id)
-            .order_by(VendorTier.name)
+    async def get_vendor_tier(
+        *, vendor_id: int, tier_id: int, session: AsyncSession
+    ) -> VendorTier:
+        stetement = select(VendorTier).where(
+            VendorTier.vendor_id == vendor_id, VendorTier.id == tier_id
         )
-        result = await session.exec(statement)
-        vendor_tiers = list(result.all())
-        if not vendor_tiers:
-            raise ResourceNotFoundException(resource="Vendor Tiers")
-        return vendor_tiers
-
-
-class VendorModelsService:
-    @staticmethod
-    async def create_vendor_model(
-        *,
-        vendor_id: int,
-        name: str,
-        price_per_m_input_tokens: Decimal,
-        price_per_m_output_tokens: Decimal,
-        price_per_m_cached_tokens: Decimal,
-        price_per_m_cache_writes_tokens: Decimal,
-        tier: str,
-        session: AsyncSession,
-    ):
-        await VendorTierService.vendor_tier_exist(
-            name=name, vendor_id=vendor_id, session=session
-        )
-        vendor = VendorTier(vendor_id=vendor_id, name=name)
-        session.add(vendor)
-        await session.commit()
-        await session.refresh(vendor)
+        result = await session.exec(stetement)
+        vendor = result.first()
+        if not vendor:
+            raise ResourceNotFoundException(
+                resource="Vendor Tier", name=str(vendor_id)
+            )
         return vendor
 
     @staticmethod
-    async def vendor_tier_exist(
+    async def vendor_tier_exist_by_id(
         *,
         vendor_id: int,
-        name: str,
+        tier_id: int,
         session: AsyncSession,
         raise_exception: bool = False,
         raise_exception_on_exist: bool = True,
     ):
         statement = select(VendorTier).where(
-            VendorTier.name == name, VendorTier.vendor_id == vendor_id
+            VendorTier.id == tier_id, VendorTier.vendor_id == vendor_id
         )
         result = await session.exec(statement)
         vendor_tier = result.first()
         if raise_exception:
             if raise_exception_on_exist and vendor_tier:
                 raise ResourceAlreadyExistException(
-                    resource="Vendor Tier", name=name
+                    resource="Vendor Tier", name=str(tier_id)
                 )
 
             if not raise_exception_on_exist and not vendor_tier:
@@ -199,3 +179,81 @@ class VendorModelsService:
         if not vendor_tiers:
             raise ResourceNotFoundException(resource="Vendor Tiers")
         return vendor_tiers
+
+
+class VendorModelsService:
+    @staticmethod
+    async def create_vendor_model(
+        *,
+        vendor_id: int,
+        tier_id: int,
+        name: str,
+        price_per_m_input_tokens: Decimal,
+        price_per_m_output_tokens: Decimal,
+        price_per_m_cached_tokens: Decimal,
+        price_per_m_cache_writes_tokens: Decimal,
+        session: AsyncSession,
+    ):
+        await VendorModelsService.vendor_model_exist(
+            name=name,
+            vendor_id=vendor_id,
+            tier_id=tier_id,
+            session=session,
+            raise_exception=True,
+        )
+        vendor_model = VendorModel(
+            vendor_id=vendor_id,
+            tier_id=tier_id,
+            name=name,
+            price_per_m_input_tokens=price_per_m_input_tokens,
+            price_per_m_output_tokens=price_per_m_output_tokens,
+            price_per_m_cached_tokens=price_per_m_cached_tokens,
+            price_per_m_cache_writes_tokens=price_per_m_cache_writes_tokens,
+        )
+        session.add(vendor_model)
+        await session.commit()
+        await session.refresh(vendor_model)
+        return vendor_model
+
+    @staticmethod
+    async def vendor_model_exist(
+        *,
+        vendor_id: int,
+        tier_id: int,
+        name: str,
+        session: AsyncSession,
+        raise_exception: bool = False,
+        raise_exception_on_exist: bool = True,
+    ):
+        statement = select(VendorModel).where(
+            VendorModel.name == name,
+            VendorModel.vendor_id == vendor_id,
+            VendorModel.tier_id == tier_id,
+        )
+        result = await session.exec(statement)
+        vendor_model = result.first()
+        if raise_exception:
+            if raise_exception_on_exist and vendor_model:
+                raise ResourceAlreadyExistException(
+                    resource="Vendor Model", name=name
+                )
+
+            if not raise_exception_on_exist and not vendor_model:
+                raise ResourceNotFoundException(resource="Vendor Tier")
+
+        return vendor_model is not None
+
+    @staticmethod
+    async def get_vendor_models(
+        *, vendor_id: int, session: AsyncSession
+    ) -> list[VendorModel]:
+        statement = (
+            select(VendorModel)
+            .where(VendorModel.vendor_id == vendor_id)
+            .order_by(asc(VendorModel.created_at))  # type: ignore[arg-type]
+        )
+        result = await session.exec(statement)
+        vendor_models = list(result.all())
+        if not vendor_models:
+            raise ResourceNotFoundException(resource="Vendor Models")
+        return vendor_models

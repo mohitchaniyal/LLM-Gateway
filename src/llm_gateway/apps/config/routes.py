@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
 from llm_gateway.apps.config import schemas, services
-from llm_gateway.apps.config.dependencies import VendorDep
+from llm_gateway.apps.config.dependencies import VendorDep, VendorTierDep
 from llm_gateway.core.dependencies import AsyncSessionDep
 
 config_router = APIRouter(
@@ -77,21 +77,39 @@ async def get_vendor_tiers(vendor: VendorDep, session: AsyncSessionDep):
     )
 
 
-# @config_router.post(
-#     "/models", status_code=201, response_model=schemas.VendorOut
-# )
-# async def add_model(payload: schemas.ModelIn, session: AsyncSessionDep):
-#     return await VendorService.create_vendor(
-#         name=payload.name,
-#         api_key=payload.api_key,
-#         is_active=payload.is_active,
-#         session=session,
-#     )
+@config_router.post(
+    "/vendors/{vendor_id}/vendor-tiers/{tier_id}/models",
+    status_code=201,
+    response_model=schemas.ModelOut,
+)
+async def add_model(
+    payload: schemas.ModelIn,
+    vendor: VendorDep,
+    vendor_tier: VendorTierDep,
+    session: AsyncSessionDep,
+):
+    return await services.VendorModelsService.create_vendor_model(
+        vendor_id=vendor.id,  # type:ignore
+        tier_id=vendor_tier.id,  # type:ignore
+        name=payload.name,
+        price_per_m_input_tokens=payload.price_per_m_input_tokens,
+        price_per_m_cached_tokens=payload.price_per_m_cached_tokens,
+        price_per_m_cache_writes_tokens=payload.price_per_m_cache_writes_tokens,
+        price_per_m_output_tokens=payload.price_per_m_output_tokens,
+        session=session,
+    )
 
 
-# @config_router.get("/vendors", status_code=200, response_model=list[VendorOut])
-# async def get_vendors(session: AsyncSessionDep):
-#     return await VendorService.get_vendors(session=session)
+@config_router.get(
+    "/vendors/{vendor_id}/models",
+    status_code=200,
+    response_model=list[schemas.ModelOut],
+)
+async def get_vendor_models(vendor: VendorDep, session: AsyncSessionDep):
+    return await services.VendorModelsService.get_vendor_models(
+        vendor_id=vendor.id,  # type:ignore
+        session=session,
+    )
 
 
 # @config_router.get(
