@@ -1,6 +1,8 @@
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 
+from llm_gateway.apps.config.routes import config_router
+
 app = FastAPI(
     title="LLM Gateway",
     description="""A simple API gateway for interacting 
@@ -32,7 +34,5 @@ async def global_exception_handler(
         content={"detail": "Internal server error"},
     )
 
-
-from llm_gateway.apps.config.routes import config_router
 
 app.include_router(config_router, prefix="/api/v1")
