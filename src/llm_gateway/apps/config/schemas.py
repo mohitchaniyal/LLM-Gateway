@@ -12,7 +12,7 @@ class VendorIn(BaseModel):
 class VendorOut(BaseModel):
     id: int
     name: str
-    api_key: str
+    is_active: bool
     tiers: list[VendorTierOut]
     models: list[ModelOut]
 
@@ -32,6 +32,7 @@ class ModelIn(BaseModel):
     price_per_m_output_tokens: Decimal
     price_per_m_cached_tokens: Decimal
     price_per_m_cache_writes_tokens: Decimal
+    context_window: int = 128_000
 
 
 class ModelOut(BaseModel):
@@ -41,5 +42,6 @@ class ModelOut(BaseModel):
     price_per_m_output_tokens: Decimal
     price_per_m_cached_tokens: Decimal
     price_per_m_cache_writes_tokens: Decimal
+    context_window: int
     tier: VendorTierOut
     # vendor_id: int

@@ -7,6 +7,9 @@ from alembic import context
 
 # Import our models so Alembic can see them!
 from llm_gateway.apps.config import models  # noqa: F401
+from llm_gateway.apps.conversations import models as _conv  # noqa: F401
+from llm_gateway.apps.tenants import models as _tenants  # noqa: F401
+from llm_gateway.apps.usage import models as _usage  # noqa: F401
 from llm_gateway.core.config import get_settings
 
 config = context.config

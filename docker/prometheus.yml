@@ -1,0 +1,12 @@
+global:
+  scrape_interval: 10s
+
+scrape_configs:
+  - job_name: llm-gateway
+    static_configs:
+      - targets: ["api:8000"]
+  - job_name: rabbitmq
+    # per-object: per-queue series (queue label) instead of one total
+    metrics_path: /metrics/per-object
+    static_configs:
+      - targets: ["rabbitmq:15692"]

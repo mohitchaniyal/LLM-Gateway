@@ -2,20 +2,20 @@ from collections.abc import AsyncGenerator, Generator
 from functools import lru_cache
 
 from sqlalchemy import Engine
-from sqlalchemy.ext.asyncio import (
-    AsyncEngine,
-    # AsyncSession,
-    create_async_engine,
-)
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlmodel import Session, create_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from .config import get_settings
+from .telemetry import instrument_engine
 
 
+# Sync engines (Celery workers, Alembic)
 @lru_cache
 def get_engine() -> Engine:
-    return create_engine(get_settings().SYNC_DB_READER)
+    engine = create_engine(get_settings().SYNC_DB_WRITER, pool_pre_ping=True)
+    instrument_engine(engine)
+    return engine
 
 
 def get_session() -> Generator[Session]:
@@ -23,14 +23,38 @@ def get_session() -> Generator[Session]:
         yield session
 
 
+# Async engines (API)
 @lru_cache
 def get_async_engine() -> AsyncEngine:
-    return create_async_engine(
-        get_settings().ASYNC_DB_READER,
-        pool_pre_ping=True,
+    engine = create_async_engine(
+        get_settings().ASYNC_DB_WRITER, pool_pre_ping=True
     )
+    instrument_engine(engine)
+    return engine
+
+
+@lru_cache
+def get_async_reader_engine() -> AsyncEngine:
+    engine = create_async_engine(
+        get_settings().ASYNC_DB_READER, pool_pre_ping=True
+    )
+    instrument_engine(engine)
+    return engine
+
+
+def async_session() -> AsyncSession:
+    """A writer session for use outside of FastAPI dependencies
+    (e.g. inside a streaming response generator)."""
+    return AsyncSession(get_async_engine(), expire_on_commit=False)
 
 
 async def get_async_session() -> AsyncGenerator[AsyncSession, None]:
-    async with AsyncSession(get_async_engine()) as session:
+    async with async_session() as session:
+        yield session
+
+
+async def get_async_reader_session() -> AsyncGenerator[AsyncSession, None]:
+    async with AsyncSession(
+        get_async_reader_engine(), expire_on_commit=False
+    ) as session:
         yield session
