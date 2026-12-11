@@ -16,7 +16,11 @@ from llm_gateway.apps.conversations.schemas import (
     MessageOut,
     TurnUsage,
 )
-from llm_gateway.apps.inference.services import GatewayCall, prime_stream
+from llm_gateway.apps.inference.services import (
+    GatewayCall,
+    fallback_headers,
+    prime_stream,
+)
 from llm_gateway.apps.tenants.dependencies import AdminDep, AuthDep
 from llm_gateway.apps.usage.services import compute_cost
 from llm_gateway.common.exceptions import ResourceNotFoundException
@@ -50,7 +54,10 @@ async def chat(payload: ChatRequest, auth: AuthDep, session: AsyncSessionDep):
     it. The gateway loads the history and sends it to the model."""
     settings = get_settings()
     call = await GatewayCall.prepare(
-        auth=auth, model_name=payload.model, session=session
+        auth=auth,
+        model_name=payload.model,
+        session=session,
+        fallback_model_name=payload.fallback_model,
     )
     max_tokens = payload.max_tokens or settings.DEFAULT_MAX_TOKENS
     is_new = payload.conversation_id is None
@@ -70,7 +77,8 @@ async def chat(payload: ChatRequest, auth: AuthDep, session: AsyncSessionDep):
             conv=conv,
             system_prompt=payload.system,
             user_text=payload.message,
-            context_window=call.model.context_window,
+            # Smaller of model and fallback: either may end up answering
+            context_window=call.context_window,
             max_tokens=max_tokens,
             session=session,
         )
@@ -122,8 +130,12 @@ async def chat(payload: ChatRequest, auth: AuthDep, session: AsyncSessionDep):
                 finish_reason=result.finish_reason,
                 usage=_turn_usage(call, result.usage),
                 context=context_info,
+                fallback_from=call.fallback_from,
             )
-            return JSONResponse(body.model_dump(mode="json"), headers=headers)
+            return JSONResponse(
+                body.model_dump(mode="json"),
+                headers=headers | fallback_headers(call),
+            )
 
         events = await prime_stream(
             call.stream(
@@ -142,6 +154,8 @@ async def chat(payload: ChatRequest, auth: AuthDep, session: AsyncSessionDep):
                         "type": "start",
                         "conversation_id": str(cid),
                         "request_id": call.request_id,
+                        "model": call.model.name,
+                        "fallback_from": call.fallback_from,
                         "context": context_info.model_dump(),
                     }
                 )
@@ -169,7 +183,9 @@ async def chat(payload: ChatRequest, auth: AuthDep, session: AsyncSessionDep):
 
         handed_to_stream = True
         return StreamingResponse(
-            sse(), media_type="text/event-stream", headers=headers
+            sse(),
+            media_type="text/event-stream",
+            headers=headers | fallback_headers(call),
         )
     finally:
         if lock_held and not handed_to_stream:

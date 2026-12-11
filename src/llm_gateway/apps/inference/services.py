@@ -9,6 +9,7 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 
 import anyio
+import httpx
 from fastapi import HTTPException, status
 from opentelemetry import trace
 from opentelemetry.trace import Status, StatusCode
@@ -58,6 +59,17 @@ def provider_http_error(exc: ProviderError) -> HTTPException:
     return HTTPException(code, detail=f"Upstream error: {exc.message}")
 
 
+# Upstream errors that mean "this request is invalid": another provider
+# would reject it too, and retrying elsewhere would hide the caller's bug.
+NO_FALLBACK_STATUSES = frozenset({400, 413, 422})
+
+
+def is_fallback_eligible(exc: ProviderError) -> bool:
+    """Fall back on outages, overload, timeouts, our own bad vendor key
+    (401/403) and models the provider no longer has (404)."""
+    return exc.status_code not in NO_FALLBACK_STATUSES
+
+
 async def resolve_model(
     name: str, auth: AuthContext, session: AsyncSession
 ) -> tuple[VendorModel, Vendor]:
@@ -97,6 +109,10 @@ class GatewayCall:
     request_id: str = field(default_factory=new_request_id)
     conversation_id: str | None = None
     reservation: ratelimit.Reservation | None = None
+    # Tried once if the primary fails before producing any output
+    fallback: tuple[VendorModel, Vendor] | None = None
+    # Set when the fallback answered: the model that failed
+    fallback_from: str | None = None
 
     @classmethod
     async def prepare(
@@ -105,11 +121,50 @@ class GatewayCall:
         auth: AuthContext,
         model_name: str,
         session: AsyncSession,
+        fallback_model_name: str | None = None,
     ) -> "GatewayCall":
         model, vendor = await resolve_model(model_name, auth, session)
+        # Resolved up front: a fallback the key may not use, or that does
+        # not exist, is a client error now, not a surprise during an outage.
+        fallback = (
+            await resolve_model(fallback_model_name, auth, session)
+            if fallback_model_name
+            else None
+        )
         await ratelimit.check_budget(auth)
-        trace.get_current_span().set_attribute("llm.model", model.name)
-        return cls(auth=auth, model=model, vendor=vendor)
+        span = trace.get_current_span()
+        span.set_attribute("llm.model", model.name)
+        if fallback:
+            span.set_attribute("llm.fallback_model", fallback[0].name)
+        return cls(auth=auth, model=model, vendor=vendor, fallback=fallback)
+
+    @property
+    def context_window(self) -> int:
+        """Context to plan for: history must fit whichever model answers."""
+        if self.fallback is None:
+            return self.model.context_window
+        return min(self.model.context_window, self.fallback[0].context_window)
+
+    def _switch_to_fallback(self, exc: ProviderError) -> bool:
+        if self.fallback is None or not is_fallback_eligible(exc):
+            return False
+        failed = self.model.name
+        self.model, self.vendor = self.fallback
+        self.fallback, self.fallback_from = None, failed
+        tm.FALLBACKS.labels(
+            self.auth.tenant_name, failed, self.model.name
+        ).inc()
+        span = trace.get_current_span()
+        span.set_attribute("llm.fallback_from", failed)
+        span.set_attribute("llm.model", self.model.name)
+        log.warning(
+            "falling back from %s to %s after upstream %s",
+            failed,
+            self.model.name,
+            exc.status_code,
+            extra={"request_id": self.request_id},
+        )
+        return True
 
     async def reserve(
         self, messages: list[ChatMessage], max_tokens: int
@@ -124,6 +179,33 @@ class GatewayCall:
         max_tokens: int,
         temperature: float | None,
     ) -> AsyncIterator[Delta | Done]:
+        """Stream from the model, switching to the fallback only if the
+        primary fails before its first event: once output has reached the
+        client it cannot be taken back."""
+        emitted = False
+        try:
+            async for event in self._attempt(
+                messages, max_tokens=max_tokens, temperature=temperature
+            ):
+                emitted = True
+                yield event
+            return
+        except ProviderError as exc:
+            if emitted or not self._switch_to_fallback(exc):
+                raise
+        async for event in self._attempt(
+            messages, max_tokens=max_tokens, temperature=temperature
+        ):
+            yield event
+
+    async def _attempt(
+        self,
+        messages: list[ChatMessage],
+        *,
+        max_tokens: int,
+        temperature: float | None,
+    ) -> AsyncIterator[Delta | Done]:
+        """One provider call, fully accounted for (log, metrics, spend)."""
         provider = get_provider(
             self.vendor.name, decrypt_api_key(self.vendor.api_key)
         )
@@ -155,6 +237,12 @@ class GatewayCall:
         except ProviderError as exc:
             error = f"{exc.status_code}: {exc.message}"
             raise
+        except httpx.TransportError as exc:
+            # Timeouts and connection failures: an upstream problem like
+            # any other, so they map to 502/504 and can trigger fallback.
+            code = 504 if isinstance(exc, httpx.TimeoutException) else 502
+            error = f"{code}: {type(exc).__name__}: {exc}"[:500]
+            raise ProviderError(code, f"{type(exc).__name__}: {exc}") from exc
         except BaseException as exc:  # includes client disconnects
             error = f"{type(exc).__name__}: {exc}"[:500]
             raise
@@ -170,19 +258,30 @@ class GatewayCall:
         max_tokens: int,
         temperature: float | None,
     ) -> Completion:
-        parts: list[str] = []
-        done = Done()
-        try:
-            async for event in self.stream(
+        """Non-streaming: nothing reaches the client until the end, so the
+        fallback may take over even after the primary sent partial output."""
+
+        async def collect() -> Completion:
+            parts: list[str] = []
+            done = Done()
+            async for event in self._attempt(
                 messages, max_tokens=max_tokens, temperature=temperature
             ):
                 if isinstance(event, Delta):
                     parts.append(event.text)
                 else:
                     done = event
+            return Completion("".join(parts), done.usage, done.finish_reason)
+
+        try:
+            try:
+                return await collect()
+            except ProviderError as exc:
+                if not self._switch_to_fallback(exc):
+                    raise
+            return await collect()
         except ProviderError as exc:
             raise provider_http_error(exc) from exc
-        return Completion("".join(parts), done.usage, done.finish_reason)
 
     async def _finalize(
         self,
@@ -226,7 +325,13 @@ class GatewayCall:
 
             await publish_request_log(
                 {
-                    "request_id": self.request_id,
+                    # request_logs.request_id is unique: the failed primary
+                    # keeps the request id, the fallback gets a suffix.
+                    "request_id": (
+                        f"{self.request_id}-fallback"
+                        if self.fallback_from
+                        else self.request_id
+                    ),
                     "trace_id": trace_id,
                     "tenant_id": self.auth.tenant_id,
                     "virtual_key_id": self.auth.key_id,
@@ -248,6 +353,14 @@ class GatewayCall:
             log.exception("finalize failed for request %s", self.request_id)
         finally:
             span.end()
+
+
+def fallback_headers(call: "GatewayCall") -> dict[str, str]:
+    """Tell the client which model actually answered."""
+    headers = {"X-Model": call.model.name}
+    if call.fallback_from:
+        headers["X-Fallback-From"] = call.fallback_from
+    return headers
 
 
 async def prime_stream(

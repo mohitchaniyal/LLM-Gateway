@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class ChatRequest(BaseModel):
@@ -14,6 +14,14 @@ class ChatRequest(BaseModel):
     max_tokens: int | None = Field(default=None, gt=0)
     temperature: float | None = Field(default=None, ge=0, le=2)
     stream: bool = False
+    # Tried once if `model` fails before answering (outage, 429, timeout)
+    fallback_model: str | None = None
+
+    @model_validator(mode="after")
+    def fallback_differs(self):
+        if self.fallback_model == self.model:
+            raise ValueError("fallback_model must differ from model")
+        return self
 
 
 class AssistantMessage(BaseModel):
@@ -43,6 +51,8 @@ class ChatResponse(BaseModel):
     finish_reason: str | None
     usage: TurnUsage
     context: ContextInfo
+    # The requested model that failed, when the fallback answered
+    fallback_from: str | None = None
 
 
 class ConversationOut(BaseModel):

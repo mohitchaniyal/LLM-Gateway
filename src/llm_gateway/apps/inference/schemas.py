@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from llm_gateway.core.llm import ChatMessage, Usage
 
@@ -32,6 +32,14 @@ class ChatCompletionRequest(BaseModel):
     max_completion_tokens: int | None = Field(default=None, gt=0)
     temperature: float | None = Field(default=None, ge=0, le=2)
     stream: bool = False
+    # Gateway extension: tried once if `model` fails before answering
+    fallback_model: str | None = None
+
+    @model_validator(mode="after")
+    def fallback_differs(self):
+        if self.fallback_model == self.model:
+            raise ValueError("fallback_model must differ from model")
+        return self
 
 
 def openai_usage(usage: Usage) -> dict:

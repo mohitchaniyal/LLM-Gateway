@@ -9,9 +9,12 @@ import pytest
 from llm_gateway.core.llm import (
     AnthropicProvider,
     ChatMessage,
+    CohereProvider,
     Delta,
     Done,
+    GroqProvider,
     MockProvider,
+    NvidiaProvider,
     OpenAIProvider,
     ProviderError,
     Usage,
@@ -221,9 +224,20 @@ def test_get_provider_rejects_unknown_vendor():
     assert exc.value.status_code == 400
 
 
-@pytest.mark.parametrize("name", ["openai", "OpenAI", "anthropic", "mock"])
-def test_get_provider_known_vendors(name):
-    assert get_provider(name, "k", httpx.AsyncClient()) is not None
+@pytest.mark.parametrize(
+    "name, cls",
+    [
+        ("openai", OpenAIProvider),
+        ("OpenAI", OpenAIProvider),
+        ("anthropic", AnthropicProvider),
+        ("nvidia", NvidiaProvider),
+        ("groq", GroqProvider),
+        ("cohere", CohereProvider),
+        ("mock", MockProvider),
+    ],
+)
+def test_get_provider_known_vendors(name, cls):
+    assert isinstance(get_provider(name, "k", httpx.AsyncClient()), cls)
 
 
 def test_token_estimates():
@@ -233,3 +247,148 @@ def test_token_estimates():
     assert estimate_messages_tokens(MESSAGES) == (
         estimate_tokens("Be brief") + 4 + estimate_tokens("Hi") + 4
     )
+
+
+# ---------------------------------------------------- Groq (OpenAI-compatible)
+def capture(stream: bytes, seen: dict):
+    def handler(request: httpx.Request):
+        seen["url"] = str(request.url)
+        seen["auth"] = request.headers["authorization"]
+        seen["body"] = json.loads(request.content)
+        return httpx.Response(200, content=stream)
+
+    return fake_client(handler)
+
+
+async def test_groq_uses_its_url_and_reads_x_groq_usage():
+    seen: dict = {}
+    stream = sse(
+        'data: {"choices":[{"delta":{"content":"Hi"},"finish_reason":"stop"}],'
+        '"x_groq":{"id":"r1","usage":{"prompt_tokens":9,"completion_tokens":1}}}',
+        "data: [DONE]",
+    )
+    events = await collect(GroqProvider("gsk-test", capture(stream, seen)))
+
+    assert seen["url"] == "https://api.groq.com/openai/v1/chat/completions"
+    assert seen["auth"] == "Bearer gsk-test"
+    assert seen["body"]["max_completion_tokens"] == 50
+    assert seen["body"]["stream_options"] == {"include_usage": True}
+    assert events[-1].usage == Usage(input_tokens=9, output_tokens=1)
+
+
+# --------------------------------------------------- NVIDIA (OpenAI-compatible)
+async def test_nvidia_request_shape_and_estimated_usage():
+    seen: dict = {}
+    stream = sse(
+        'data: {"choices":[{"delta":{"content":"Hello there"}}]}',
+        'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}',
+        "data: [DONE]",
+    )
+    events = await collect(
+        NvidiaProvider("nvapi-test", capture(stream, seen)),
+        model="meta/llama-3.3-70b-instruct",
+    )
+
+    assert seen["url"] == "https://integrate.api.nvidia.com/v1/chat/completions"
+    body = seen["body"]
+    assert body["model"] == "meta/llama-3.3-70b-instruct"
+    assert body["max_tokens"] == 50
+    # NIM's schema rejects unknown fields
+    assert "stream_options" not in body
+    assert "max_completion_tokens" not in body
+
+    done = events[-1]
+    assert done.finish_reason == "stop"
+    # No usage in the stream: estimated instead of billed as zero
+    assert done.usage == Usage(
+        input_tokens=estimate_messages_tokens(MESSAGES),
+        output_tokens=estimate_tokens("Hello there"),
+    )
+
+
+async def test_nvidia_uses_real_usage_when_sent():
+    stream = sse(
+        'data: {"choices":[{"delta":{"content":"Hi"},"finish_reason":"stop"}],'
+        '"usage":{"prompt_tokens":12,"completion_tokens":3}}',
+        "data: [DONE]",
+    )
+    events = await collect(NvidiaProvider("k", capture(stream, {})))
+    assert events[-1].usage == Usage(input_tokens=12, output_tokens=3)
+
+
+async def test_openai_compatible_error_chunk_raises():
+    stream = sse('data: {"error":{"message":"model overloaded"}}')
+    with pytest.raises(ProviderError) as exc:
+        await collect(NvidiaProvider("k", capture(stream, {})))
+    assert exc.value.status_code == 502
+    assert "overloaded" in exc.value.message
+
+
+# ------------------------------------------------------------------- Cohere
+COHERE_STREAM = sse(
+    'event: message-start\ndata: {"type":"message-start","id":"x",'
+    '"delta":{"message":{"role":"assistant"}}}',
+    'event: content-start\ndata: {"type":"content-start","index":0,'
+    '"delta":{"message":{"content":{"type":"text","text":""}}}}',
+    'event: content-delta\ndata: {"type":"content-delta","index":0,'
+    '"delta":{"message":{"content":{"text":"Hel"}}}}',
+    'event: content-delta\ndata: {"type":"content-delta","index":0,'
+    '"delta":{"message":{"content":{"text":"lo"}}}}',
+    'event: content-end\ndata: {"type":"content-end","index":0}',
+    'event: message-end\ndata: {"type":"message-end","delta":'
+    '{"finish_reason":"COMPLETE","usage":{"billed_units":{"input_tokens":5,'
+    '"output_tokens":2},"tokens":{"input_tokens":71,"output_tokens":2}}}}',
+)
+
+
+async def test_cohere_stream_parses_text_and_billed_usage():
+    seen: dict = {}
+    events = await collect(
+        CohereProvider("co-test", capture(COHERE_STREAM, seen)), temperature=0.2
+    )
+
+    assert [e.text for e in events if isinstance(e, Delta)] == ["Hel", "lo"]
+    done = events[-1]
+    assert done.finish_reason == "stop"
+    # billed_units, not tokens (which includes Cohere's own preamble)
+    assert done.usage == Usage(input_tokens=5, output_tokens=2)
+
+    assert seen["url"] == "https://api.cohere.com/v2/chat"
+    assert seen["auth"] == "Bearer co-test"
+    body = seen["body"]
+    assert body["stream"] is True
+    assert body["max_tokens"] == 50
+    assert body["temperature"] == 0.2
+    # v2 accepts the system role inline
+    assert body["messages"][0] == {"role": "system", "content": "Be brief"}
+
+
+async def test_cohere_max_tokens_maps_to_length():
+    stream = sse(
+        'event: content-delta\ndata: {"type":"content-delta","delta":'
+        '{"message":{"content":{"text":"x"}}}}',
+        'event: message-end\ndata: {"type":"message-end","delta":'
+        '{"finish_reason":"MAX_TOKENS","usage":{"billed_units":'
+        '{"input_tokens":1,"output_tokens":1}}}}',
+    )
+    events = await collect(CohereProvider("k", capture(stream, {})))
+    assert events[-1].finish_reason == "length"
+
+
+async def test_cohere_stream_error_raises():
+    stream = sse(
+        'event: message-end\ndata: {"type":"message-end","delta":'
+        '{"finish_reason":"ERROR","error":"internal failure"}}'
+    )
+    with pytest.raises(ProviderError) as exc:
+        await collect(CohereProvider("k", capture(stream, {})))
+    assert exc.value.status_code == 502
+
+
+async def test_cohere_http_error_raises_provider_error():
+    def handler(request):
+        return httpx.Response(429, json={"id": "e", "message": "rate limited"})
+
+    with pytest.raises(ProviderError) as exc:
+        await collect(CohereProvider("k", fake_client(handler)))
+    assert exc.value.status_code == 429

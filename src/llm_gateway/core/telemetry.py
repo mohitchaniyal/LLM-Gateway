@@ -50,6 +50,11 @@ CONTEXT_TOKENS = Histogram(
     "Estimated history tokens sent to the LLM per turn",
     buckets=(256, 1024, 4096, 16384, 65536, 131072, 262144),
 )
+FALLBACKS = Counter(
+    "llm_fallbacks_total",
+    "Requests answered by the fallback model after the primary failed",
+    ["tenant", "from_model", "to_model"],
+)
 LOCK_CONFLICTS = Counter(
     "conversation_lock_conflicts_total",
     "Turns rejected because another turn was in flight",
