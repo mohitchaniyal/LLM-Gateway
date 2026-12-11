@@ -110,5 +110,14 @@ def setup_tracing(service_name: str) -> None:
     trace.set_tracer_provider(provider)
     HTTPXClientInstrumentor().instrument()
     RedisInstrumentor().instrument()
-    SQLAlchemyInstrumentor().instrument(enable_commenter=False)
     _configured = True
+
+
+def instrument_engine(engine) -> None:
+    """Trace SQL statements on one engine. The global SQLAlchemy hook does
+    not attach query events to async engines, so engines opt in here."""
+    if _configured:
+        SQLAlchemyInstrumentor().instrument(
+            engine=getattr(engine, "sync_engine", engine),
+            enable_commenter=False,
+        )

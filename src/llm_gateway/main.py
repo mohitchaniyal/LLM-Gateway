@@ -120,4 +120,9 @@ if (UI_DIR / "index.html").exists():
         return FileResponse(UI_DIR / "index.html")
 
 
-FastAPIInstrumentor.instrument_app(app, excluded_urls="health,metrics")
+FastAPIInstrumentor.instrument_app(
+    app,
+    excluded_urls="/health,/metrics,/ui",
+    # One span per ASGI message is noise (a streamed reply has hundreds).
+    exclude_spans=["receive", "send"],
+)

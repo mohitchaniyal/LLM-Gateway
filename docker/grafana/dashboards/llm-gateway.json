@@ -305,7 +305,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (queue) (rabbitmq_detailed_queue_messages or rabbitmq_queue_messages)",
+          "expr": "sum by (queue) (rabbitmq_queue_messages{queue=~\"default|llm\"})",
           "legendFormat": "",
           "datasource": {
             "type": "prometheus",

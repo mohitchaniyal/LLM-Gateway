@@ -14,6 +14,9 @@ Client ──(Bearer vk-…)──► FastAPI ──► OpenAI / Anthropic / moc
 OpenTelemetry ──► OTel Collector ──► Jaeger      /metrics ──► Prometheus ──► Grafana
 ```
 
+**Docs:** [architecture](docs/architecture.md) · [API reference](docs/api.md) ·
+[deployment](docs/deployment.md) · [observability & tracing](docs/observability.md)
+
 **Design rule:** the LLM call never goes through the queue. The API does auth,
 limits and the provider call itself; Celery handles everything that can
 happen after the response (usage logs, rollups, budget sync, key expiry,

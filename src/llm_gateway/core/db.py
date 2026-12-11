@@ -7,12 +7,15 @@ from sqlmodel import Session, create_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from .config import get_settings
+from .telemetry import instrument_engine
 
 
 # Sync engines (Celery workers, Alembic)
 @lru_cache
 def get_engine() -> Engine:
-    return create_engine(get_settings().SYNC_DB_WRITER, pool_pre_ping=True)
+    engine = create_engine(get_settings().SYNC_DB_WRITER, pool_pre_ping=True)
+    instrument_engine(engine)
+    return engine
 
 
 def get_session() -> Generator[Session]:
@@ -23,16 +26,20 @@ def get_session() -> Generator[Session]:
 # Async engines (API)
 @lru_cache
 def get_async_engine() -> AsyncEngine:
-    return create_async_engine(
+    engine = create_async_engine(
         get_settings().ASYNC_DB_WRITER, pool_pre_ping=True
     )
+    instrument_engine(engine)
+    return engine
 
 
 @lru_cache
 def get_async_reader_engine() -> AsyncEngine:
-    return create_async_engine(
+    engine = create_async_engine(
         get_settings().ASYNC_DB_READER, pool_pre_ping=True
     )
+    instrument_engine(engine)
+    return engine
 
 
 def async_session() -> AsyncSession:
