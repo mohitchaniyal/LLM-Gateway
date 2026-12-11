@@ -2,11 +2,13 @@ from fastapi import APIRouter
 
 from llm_gateway.apps.config import schemas, services
 from llm_gateway.apps.config.dependencies import VendorDep, VendorTierDep
+from llm_gateway.apps.tenants.dependencies import AdminDep
 from llm_gateway.core.dependencies import AsyncSessionDep
 
 config_router = APIRouter(
     prefix="/config",
-    tags=["config"],
+    tags=["admin: vendor config"],
+    dependencies=[AdminDep],
     responses={404: {"description": "Not found"}},
 )
 
@@ -96,6 +98,7 @@ async def add_model(
         price_per_m_cached_tokens=payload.price_per_m_cached_tokens,
         price_per_m_cache_writes_tokens=payload.price_per_m_cache_writes_tokens,
         price_per_m_output_tokens=payload.price_per_m_output_tokens,
+        context_window=payload.context_window,
         session=session,
     )
 

@@ -66,8 +66,6 @@ class VendorService:
         statement = select(Vendor).order_by(Vendor.name)
         result = await session.exec(statement)
         vendors = list(result.all())
-        if not vendors:
-            raise ResourceNotFoundException(resource="Vendors")
         return vendors
 
     @staticmethod
@@ -176,8 +174,6 @@ class VendorTierService:
         )
         result = await session.exec(statement)
         vendor_tiers = list(result.all())
-        if not vendor_tiers:
-            raise ResourceNotFoundException(resource="Vendor Tiers")
         return vendor_tiers
 
 
@@ -192,6 +188,7 @@ class VendorModelsService:
         price_per_m_output_tokens: Decimal,
         price_per_m_cached_tokens: Decimal,
         price_per_m_cache_writes_tokens: Decimal,
+        context_window: int,
         session: AsyncSession,
     ):
         await VendorModelsService.vendor_model_exist(
@@ -209,6 +206,8 @@ class VendorModelsService:
             price_per_m_output_tokens=price_per_m_output_tokens,
             price_per_m_cached_tokens=price_per_m_cached_tokens,
             price_per_m_cache_writes_tokens=price_per_m_cache_writes_tokens,
+            context_window=context_window,
+            is_active=True,
         )
         session.add(vendor_model)
         await session.commit()
@@ -254,6 +253,4 @@ class VendorModelsService:
         )
         result = await session.exec(statement)
         vendor_models = list(result.all())
-        if not vendor_models:
-            raise ResourceNotFoundException(resource="Vendor Models")
         return vendor_models

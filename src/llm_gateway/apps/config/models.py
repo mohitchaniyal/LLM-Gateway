@@ -91,8 +91,8 @@ class VendorModel(SQLModel, table=True):
     price_per_m_output_tokens: Decimal
     price_per_m_cached_tokens: Decimal
     price_per_m_cache_writes_tokens: Decimal
+    context_window: int = Field(default=128_000, nullable=False)
 
-    # tier: str = Field(nullable=False)
     vendor_id: int = Field(
         foreign_key="vendors.id",
         nullable=False,
