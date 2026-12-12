@@ -325,19 +325,29 @@ async def test_openai_compatible_error_chunk_raises():
 
 
 # ------------------------------------------------------------------- Cohere
+# Shape recorded from the live API (command-a-plus-05-2026, a reasoning
+# model): a thinking block, then the text block, then `data: [DONE]`.
 COHERE_STREAM = sse(
-    'event: message-start\ndata: {"type":"message-start","id":"x",'
-    '"delta":{"message":{"role":"assistant"}}}',
+    'event: message-start\ndata: {"id":"x","type":"message-start","delta":'
+    '{"message":{"role":"assistant","content":[],"tool_plan":"",'
+    '"tool_calls":[],"citations":[]}}}',
     'event: content-start\ndata: {"type":"content-start","index":0,'
-    '"delta":{"message":{"content":{"type":"text","text":""}}}}',
+    '"delta":{"message":{"content":{"type":"thinking","thinking":""}}}}',
     'event: content-delta\ndata: {"type":"content-delta","index":0,'
-    '"delta":{"message":{"content":{"text":"Hel"}}}}',
-    'event: content-delta\ndata: {"type":"content-delta","index":0,'
-    '"delta":{"message":{"content":{"text":"lo"}}}}',
+    '"delta":{"message":{"content":{"thinking":"The user wants"}}}}',
     'event: content-end\ndata: {"type":"content-end","index":0}',
+    'event: content-start\ndata: {"type":"content-start","index":1,'
+    '"delta":{"message":{"content":{"type":"text","text":""}}}}',
+    'event: content-delta\ndata: {"type":"content-delta","index":1,'
+    '"delta":{"message":{"content":{"text":"Hel"}}}}',
+    'event: content-delta\ndata: {"type":"content-delta","index":1,'
+    '"delta":{"message":{"content":{"text":"lo"}}}}',
+    'event: content-end\ndata: {"type":"content-end","index":1}',
     'event: message-end\ndata: {"type":"message-end","delta":'
     '{"finish_reason":"COMPLETE","usage":{"billed_units":{"input_tokens":5,'
-    '"output_tokens":2},"tokens":{"input_tokens":71,"output_tokens":2}}}}',
+    '"output_tokens":2},"tokens":{"input_tokens":71,"output_tokens":41,'
+    '"reasoning_tokens":39},"cached_tokens":0}}}',
+    "data: [DONE]",
 )
 
 
@@ -347,6 +357,7 @@ async def test_cohere_stream_parses_text_and_billed_usage():
         CohereProvider("co-test", capture(COHERE_STREAM, seen)), temperature=0.2
     )
 
+    # Thinking is not passed on, only the answer text
     assert [e.text for e in events if isinstance(e, Delta)] == ["Hel", "lo"]
     done = events[-1]
     assert done.finish_reason == "stop"
@@ -392,3 +403,27 @@ async def test_cohere_http_error_raises_provider_error():
     with pytest.raises(ProviderError) as exc:
         await collect(CohereProvider("k", fake_client(handler)))
     assert exc.value.status_code == 429
+
+
+async def test_unreadable_stream_line_is_a_provider_error_not_a_crash(
+    client, mock_model, make_key, monkeypatch
+):
+    """A format surprise from a provider must map to 502, not 500."""
+    from conftest import bearer
+
+    async def bad_stream(self, **kwargs):
+        json.loads("[DONE")  # what a changed stream format looks like
+        yield  # pragma: no cover
+
+    monkeypatch.setattr(MockProvider, "stream", bad_stream)
+    raw, _, _ = await make_key()
+    r = await client.post(
+        "/v1/chat/completions",
+        json={
+            "model": "mock-1",
+            "messages": [{"role": "user", "content": "hi"}],
+        },
+        headers=bearer(raw),
+    )
+    assert r.status_code == 502
+    assert "Unreadable response from mock" in r.json()["detail"]

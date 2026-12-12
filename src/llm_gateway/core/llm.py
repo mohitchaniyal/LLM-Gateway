@@ -207,7 +207,10 @@ class NvidiaProvider(OpenAICompatibleProvider):
 
 
 class CohereProvider:
-    """Cohere's native v2 chat API (SSE: event + data lines)."""
+    """Cohere's native v2 chat API (SSE: event + data lines, ending with
+    `data: [DONE]`). Reasoning models stream a `thinking` content block
+    before the `text` block; only text is passed on, and the thinking
+    tokens count towards max_tokens."""
 
     base_url = "https://api.cohere.com/v2"
     FINISH_REASONS = {
@@ -244,6 +247,9 @@ class CohereProvider:
         ) as resp:
             await _raise_for_status(resp)
             async for data in _sse_data(resp):
+                # Not in Cohere's docs, but the live API ends with this line
+                if data == "[DONE]":
+                    break
                 event = json.loads(data)
                 match event.get("type"):
                     case "content-delta":

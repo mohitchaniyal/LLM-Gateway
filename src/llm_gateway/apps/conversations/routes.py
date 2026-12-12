@@ -25,6 +25,7 @@ from llm_gateway.apps.tenants.dependencies import AdminDep, AuthDep
 from llm_gateway.apps.usage.services import compute_cost
 from llm_gateway.common.exceptions import ResourceNotFoundException
 from llm_gateway.core.config import get_settings
+from llm_gateway.core.db import release_connection
 from llm_gateway.core.dependencies import AsyncSessionDep
 from llm_gateway.core.llm import Delta, Done, Usage, estimate_tokens
 
@@ -82,6 +83,9 @@ async def chat(payload: ChatRequest, auth: AuthDep, session: AsyncSessionDep):
             max_tokens=max_tokens,
             session=session,
         )
+        # All database reads are done (saving the turn uses its own
+        # session): don't hold a connection during the LLM call.
+        await release_connection(session)
         await call.reserve(ctx.messages, max_tokens)
         context_info = ContextInfo(
             messages_sent=ctx.history_sent,
