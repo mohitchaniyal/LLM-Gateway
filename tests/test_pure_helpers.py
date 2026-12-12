@@ -154,3 +154,20 @@ def test_is_expired():
     assert not is_expired(_ctx(None))
     assert not is_expired(_ctx(now + timedelta(hours=1)))
     assert is_expired(_ctx(now - timedelta(seconds=1)))
+
+
+class TestVendorKeyValidation:
+    def test_strips_whitespace_and_smart_quotes(self):
+        from llm_gateway.apps.config.schemas import VendorIn
+
+        v = VendorIn(name="openai", api_key=" “sk-abc123”\n", is_active=True)
+        assert v.api_key == "sk-abc123"
+
+    @pytest.mark.parametrize("bad", ["", '  "" ', "sk-ab c", "sk-éabc"])
+    def test_rejects_unusable_keys(self, bad):
+        from pydantic import ValidationError
+
+        from llm_gateway.apps.config.schemas import VendorIn
+
+        with pytest.raises(ValidationError):
+            VendorIn(name="openai", api_key=bad, is_active=True)

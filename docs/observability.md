@@ -93,8 +93,8 @@ semantic conventions):
 
 | Span | Process | Attributes |
 |---|---|---|
-| `POST /v1/…` (server span) | API | `http.*`, plus `tenant.id`, `tenant.name`, `virtual_key.id` (set by auth), `llm.model` |
-| `llm.call` | API | `llm.vendor`, `llm.model`, `llm.request.max_tokens`, `llm.request.messages`, `tenant.id`, `gateway.request_id`, and after completion `llm.tokens.input`, `llm.tokens.output`, `llm.tokens.cached`, `llm.cost_usd`. Status `ERROR` with the upstream message on failure |
+| `POST /v1/…` (server span) | API | `http.*`, plus `tenant.id`, `tenant.name`, `virtual_key.id` (set by auth), `llm.model` (the model that answered), `llm.fallback_model` and `llm.fallback_from` when a fallback is requested / used |
+| `llm.call` | API | `llm.vendor`, `llm.model`, `llm.request.max_tokens`, `llm.request.messages`, `tenant.id`, `gateway.request_id`, and after completion `llm.tokens.input`, `llm.tokens.output`, `llm.tokens.cached`, `llm.cost_usd`. Status `ERROR` with the upstream message on failure. A request that falls back has two `llm.call` spans: the failed one and the fallback's |
 | `conversation.load_history` | API | `conversation.id` (or `new`), `conversation.turn`, `context.messages_sent`, `context.tokens`, `context.truncated`, `context.summary_used` |
 | `conversation.save_turn` | API | – (contains the insert/update statements) |
 | `apply_async/<task>` | API | `celery.action`, `celery.task_name`, `messaging.destination` (queue), `messaging.message.id` |
@@ -179,6 +179,7 @@ Exposed by each API process at `/metrics` (`core/telemetry.py`).
 | `rate_limit_rejections_total` | counter | `tenant`, `reason` (`rpm`/`tpm`/`budget`) | Requests refused with 429 or 402 |
 | `conversation_turns_total` | counter | `tenant`, `model` | Saved conversation turns |
 | `context_tokens` | histogram | – | Estimated prompt tokens per conversation turn |
+| `llm_fallbacks_total` | counter | `tenant`, `from_model`, `to_model` | Requests answered by the `fallback_model` after the primary failed |
 | `conversation_lock_conflicts_total` | counter | – | Turns refused with 409 |
 | `process_*`, `python_gc_*` | various | – | Process and runtime metrics from the Prometheus client |
 

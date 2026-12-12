@@ -13,24 +13,6 @@
         ],
         "summary": "List Models",
         "operationId": "list_models_v1_models_get",
-        "parameters": [
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -41,18 +23,13 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
-        }
+        },
+        "security": [
+          {
+            "VirtualKey": []
+          }
+        ]
       }
     },
     "/v1/chat/completions": {
@@ -62,33 +39,15 @@
         ],
         "summary": "Chat Completions",
         "operationId": "chat_completions_v1_chat_completions_post",
-        "parameters": [
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
         "requestBody": {
-          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ChatCompletionRequest"
               }
             }
-          }
+          },
+          "required": true
         },
         "responses": {
           "200": {
@@ -109,7 +68,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "VirtualKey": []
+          }
+        ]
       }
     },
     "/v1/chat": {
@@ -120,33 +84,15 @@
         "summary": "Chat",
         "description": "One conversation turn. Omit `conversation_id` to start a new\nconversation; send the returned id with the next message to continue\nit. The gateway loads the history and sends it to the model.",
         "operationId": "chat_v1_chat_post",
-        "parameters": [
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
         "requestBody": {
-          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ChatRequest"
               }
             }
-          }
+          },
+          "required": true
         },
         "responses": {
           "200": {
@@ -169,7 +115,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "VirtualKey": []
+          }
+        ]
       }
     },
     "/v1/conversations": {
@@ -179,6 +130,11 @@
         ],
         "summary": "List Conversations",
         "operationId": "list_conversations_v1_conversations_get",
+        "security": [
+          {
+            "VirtualKey": []
+          }
+        ],
         "parameters": [
           {
             "name": "limit",
@@ -201,22 +157,6 @@
               "minimum": 0,
               "default": 0,
               "title": "Offset"
-            }
-          },
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
             }
           }
         ],
@@ -255,6 +195,11 @@
         ],
         "summary": "Get Conversation",
         "operationId": "get_conversation_v1_conversations__conversation_id__get",
+        "security": [
+          {
+            "VirtualKey": []
+          }
+        ],
         "parameters": [
           {
             "name": "conversation_id",
@@ -264,22 +209,6 @@
               "type": "string",
               "format": "uuid",
               "title": "Conversation Id"
-            }
-          },
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
             }
           }
         ],
@@ -312,6 +241,11 @@
         ],
         "summary": "Delete Conversation",
         "operationId": "delete_conversation_v1_conversations__conversation_id__delete",
+        "security": [
+          {
+            "VirtualKey": []
+          }
+        ],
         "parameters": [
           {
             "name": "conversation_id",
@@ -321,22 +255,6 @@
               "type": "string",
               "format": "uuid",
               "title": "Conversation Id"
-            }
-          },
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
             }
           }
         ],
@@ -364,6 +282,11 @@
         ],
         "summary": "Get Messages",
         "operationId": "get_messages_v1_conversations__conversation_id__messages_get",
+        "security": [
+          {
+            "VirtualKey": []
+          }
+        ],
         "parameters": [
           {
             "name": "conversation_id",
@@ -373,22 +296,6 @@
               "type": "string",
               "format": "uuid",
               "title": "Conversation Id"
-            }
-          },
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
             }
           }
         ],
@@ -428,24 +335,6 @@
         "summary": "Me",
         "description": "The calling key's tenant, limits and month-to-date spend.",
         "operationId": "me_v1_me_get",
-        "parameters": [
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -456,18 +345,13 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
-        }
+        },
+        "security": [
+          {
+            "VirtualKey": []
+          }
+        ]
       }
     },
     "/v1/usage": {
@@ -478,6 +362,11 @@
         "summary": "My Usage",
         "description": "Your tenant's daily usage (refreshed every 5 minutes).",
         "operationId": "my_usage_v1_usage_get",
+        "security": [
+          {
+            "VirtualKey": []
+          }
+        ],
         "parameters": [
           {
             "name": "start",
@@ -497,22 +386,6 @@
               "type": "string",
               "format": "date",
               "title": "End"
-            }
-          },
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
             }
           }
         ],
@@ -552,6 +425,11 @@
         "summary": "My Requests",
         "description": "Your tenant's most recent requests.",
         "operationId": "my_requests_v1_requests_get",
+        "security": [
+          {
+            "VirtualKey": []
+          }
+        ],
         "parameters": [
           {
             "name": "limit",
@@ -562,22 +440,6 @@
               "maximum": 200,
               "default": 50,
               "title": "Limit"
-            }
-          },
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
             }
           }
         ],
@@ -610,39 +472,52 @@
       }
     },
     "/api/v1/config/vendors": {
+      "get": {
+        "tags": [
+          "admin: vendor config"
+        ],
+        "summary": "Get Vendors",
+        "operationId": "get_vendors_api_v1_config_vendors_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VendorOut"
+                  },
+                  "type": "array",
+                  "title": "Response Get Vendors Api V1 Config Vendors Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ]
+      },
       "post": {
         "tags": [
           "admin: vendor config"
         ],
         "summary": "Add Vendor",
         "operationId": "add_vendor_api_v1_config_vendors_post",
-        "parameters": [
-          {
-            "name": "x-admin-key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Admin-Key"
-            }
-          }
-        ],
         "requestBody": {
-          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/VendorIn"
               }
             }
-          }
+          },
+          "required": true
         },
         "responses": {
           "201": {
@@ -668,61 +543,12 @@
               }
             }
           }
-        }
-      },
-      "get": {
-        "tags": [
-          "admin: vendor config"
-        ],
-        "summary": "Get Vendors",
-        "operationId": "get_vendors_api_v1_config_vendors_get",
-        "parameters": [
+        },
+        "security": [
           {
-            "name": "x-admin-key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Admin-Key"
-            }
+            "AdminKey": []
           }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/VendorOut"
-                  },
-                  "title": "Response Get Vendors Api V1 Config Vendors Get"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
+        ]
       }
     },
     "/api/v1/config/vendors/{vendor_id}": {
@@ -732,6 +558,11 @@
         ],
         "summary": "Get Vendor",
         "operationId": "get_vendor_api_v1_config_vendors__vendor_id__get",
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
         "parameters": [
           {
             "name": "vendor_id",
@@ -740,22 +571,6 @@
             "schema": {
               "type": "integer",
               "title": "Vendor Id"
-            }
-          },
-          {
-            "name": "x-admin-key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Admin-Key"
             }
           }
         ],
@@ -791,6 +606,11 @@
         ],
         "summary": "Delete Vendor",
         "operationId": "delete_vendor_api_v1_config_vendors__vendor_id__delete",
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
         "parameters": [
           {
             "name": "vendor_id",
@@ -799,22 +619,6 @@
             "schema": {
               "type": "integer",
               "title": "Vendor Id"
-            }
-          },
-          {
-            "name": "x-admin-key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Admin-Key"
             }
           }
         ],
@@ -852,6 +656,11 @@
         ],
         "summary": "Add Vendor Tiers",
         "operationId": "add_vendor_tiers_api_v1_config_vendors__vendor_id__vendor_tiers_post",
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
         "parameters": [
           {
             "name": "vendor_id",
@@ -860,22 +669,6 @@
             "schema": {
               "type": "integer",
               "title": "Vendor Id"
-            }
-          },
-          {
-            "name": "x-admin-key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Admin-Key"
             }
           }
         ],
@@ -921,6 +714,11 @@
         ],
         "summary": "Get Vendor Tiers",
         "operationId": "get_vendor_tiers_api_v1_config_vendors__vendor_id__vendor_tiers_get",
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
         "parameters": [
           {
             "name": "vendor_id",
@@ -929,22 +727,6 @@
             "schema": {
               "type": "integer",
               "title": "Vendor Id"
-            }
-          },
-          {
-            "name": "x-admin-key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Admin-Key"
             }
           }
         ],
@@ -986,6 +768,11 @@
         ],
         "summary": "Add Model",
         "operationId": "add_model_api_v1_config_vendors__vendor_id__vendor_tiers__tier_id__models_post",
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
         "parameters": [
           {
             "name": "vendor_id",
@@ -1003,22 +790,6 @@
             "schema": {
               "type": "integer",
               "title": "Tier Id"
-            }
-          },
-          {
-            "name": "x-admin-key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Admin-Key"
             }
           }
         ],
@@ -1066,6 +837,11 @@
         ],
         "summary": "Get Vendor Models",
         "operationId": "get_vendor_models_api_v1_config_vendors__vendor_id__models_get",
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
         "parameters": [
           {
             "name": "vendor_id",
@@ -1074,22 +850,6 @@
             "schema": {
               "type": "integer",
               "title": "Vendor Id"
-            }
-          },
-          {
-            "name": "x-admin-key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Admin-Key"
             }
           }
         ],
@@ -1125,39 +885,49 @@
       }
     },
     "/api/v1/admin/tenants": {
+      "get": {
+        "tags": [
+          "admin: tenants & keys"
+        ],
+        "summary": "List Tenants",
+        "operationId": "list_tenants_api_v1_admin_tenants_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TenantOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Tenants Api V1 Admin Tenants Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ]
+      },
       "post": {
         "tags": [
           "admin: tenants & keys"
         ],
         "summary": "Create Tenant",
         "operationId": "create_tenant_api_v1_admin_tenants_post",
-        "parameters": [
-          {
-            "name": "x-admin-key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Admin-Key"
-            }
-          }
-        ],
         "requestBody": {
-          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/TenantIn"
               }
             }
-          }
+          },
+          "required": true
         },
         "responses": {
           "201": {
@@ -1180,58 +950,12 @@
               }
             }
           }
-        }
-      },
-      "get": {
-        "tags": [
-          "admin: tenants & keys"
-        ],
-        "summary": "List Tenants",
-        "operationId": "list_tenants_api_v1_admin_tenants_get",
-        "parameters": [
+        },
+        "security": [
           {
-            "name": "x-admin-key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Admin-Key"
-            }
+            "AdminKey": []
           }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/TenantOut"
-                  },
-                  "title": "Response List Tenants Api V1 Admin Tenants Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
+        ]
       }
     },
     "/api/v1/admin/tenants/{tenant_id}": {
@@ -1241,6 +965,11 @@
         ],
         "summary": "Get Tenant",
         "operationId": "get_tenant_api_v1_admin_tenants__tenant_id__get",
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
         "parameters": [
           {
             "name": "tenant_id",
@@ -1249,22 +978,6 @@
             "schema": {
               "type": "integer",
               "title": "Tenant Id"
-            }
-          },
-          {
-            "name": "x-admin-key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Admin-Key"
             }
           }
         ],
@@ -1297,6 +1010,11 @@
         ],
         "summary": "Update Tenant",
         "operationId": "update_tenant_api_v1_admin_tenants__tenant_id__patch",
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
         "parameters": [
           {
             "name": "tenant_id",
@@ -1305,22 +1023,6 @@
             "schema": {
               "type": "integer",
               "title": "Tenant Id"
-            }
-          },
-          {
-            "name": "x-admin-key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Admin-Key"
             }
           }
         ],
@@ -1365,6 +1067,11 @@
         ],
         "summary": "Create Key",
         "operationId": "create_key_api_v1_admin_tenants__tenant_id__keys_post",
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
         "parameters": [
           {
             "name": "tenant_id",
@@ -1373,22 +1080,6 @@
             "schema": {
               "type": "integer",
               "title": "Tenant Id"
-            }
-          },
-          {
-            "name": "x-admin-key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Admin-Key"
             }
           }
         ],
@@ -1431,6 +1122,11 @@
         ],
         "summary": "List Keys",
         "operationId": "list_keys_api_v1_admin_tenants__tenant_id__keys_get",
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
         "parameters": [
           {
             "name": "tenant_id",
@@ -1439,22 +1135,6 @@
             "schema": {
               "type": "integer",
               "title": "Tenant Id"
-            }
-          },
-          {
-            "name": "x-admin-key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Admin-Key"
             }
           }
         ],
@@ -1493,6 +1173,11 @@
         ],
         "summary": "Update Key",
         "operationId": "update_key_api_v1_admin_keys__key_id__patch",
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
         "parameters": [
           {
             "name": "key_id",
@@ -1501,22 +1186,6 @@
             "schema": {
               "type": "integer",
               "title": "Key Id"
-            }
-          },
-          {
-            "name": "x-admin-key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Admin-Key"
             }
           }
         ],
@@ -1559,6 +1228,11 @@
         ],
         "summary": "Revoke Key",
         "operationId": "revoke_key_api_v1_admin_keys__key_id__delete",
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
         "parameters": [
           {
             "name": "key_id",
@@ -1567,22 +1241,6 @@
             "schema": {
               "type": "integer",
               "title": "Key Id"
-            }
-          },
-          {
-            "name": "x-admin-key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Admin-Key"
             }
           }
         ],
@@ -1618,6 +1276,11 @@
         "summary": "All Usage",
         "description": "Daily usage for every tenant (rollup, refreshed every 5 minutes).",
         "operationId": "all_usage_api_v1_admin_usage_get",
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
         "parameters": [
           {
             "name": "start",
@@ -1637,22 +1300,6 @@
               "type": "string",
               "format": "date",
               "title": "End"
-            }
-          },
-          {
-            "name": "x-admin-key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Admin-Key"
             }
           }
         ],
@@ -1692,6 +1339,11 @@
         "summary": "Tenant Usage",
         "description": "Daily usage from the rollup table (refreshed every 5 minutes).",
         "operationId": "tenant_usage_api_v1_admin_tenants__tenant_id__usage_get",
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
         "parameters": [
           {
             "name": "tenant_id",
@@ -1720,22 +1372,6 @@
               "type": "string",
               "format": "date",
               "title": "End"
-            }
-          },
-          {
-            "name": "x-admin-key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Admin-Key"
             }
           }
         ],
@@ -1775,6 +1411,11 @@
         "summary": "Tenant Requests",
         "description": "Most recent raw request logs, for debugging.",
         "operationId": "tenant_requests_api_v1_admin_tenants__tenant_id__requests_get",
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
         "parameters": [
           {
             "name": "tenant_id",
@@ -1794,22 +1435,6 @@
               "maximum": 500,
               "default": 50,
               "title": "Limit"
-            }
-          },
-          {
-            "name": "x-admin-key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Admin-Key"
             }
           }
         ],
@@ -1848,6 +1473,11 @@
         ],
         "summary": "Admin List Conversations",
         "operationId": "admin_list_conversations_api_v1_admin_tenants__tenant_id__conversations_get",
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
         "parameters": [
           {
             "name": "tenant_id",
@@ -1879,22 +1509,6 @@
               "minimum": 0,
               "default": 0,
               "title": "Offset"
-            }
-          },
-          {
-            "name": "x-admin-key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Admin-Key"
             }
           }
         ],
@@ -1933,6 +1547,11 @@
         ],
         "summary": "Admin Get Messages",
         "operationId": "admin_get_messages_api_v1_admin_conversations__conversation_id__messages_get",
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
         "parameters": [
           {
             "name": "conversation_id",
@@ -1942,22 +1561,6 @@
               "type": "string",
               "format": "uuid",
               "title": "Conversation Id"
-            }
-          },
-          {
-            "name": "x-admin-key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Admin-Key"
             }
           }
         ],
@@ -2100,6 +1703,17 @@
             "type": "boolean",
             "title": "Stream",
             "default": false
+          },
+          "fallback_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Model"
           }
         },
         "type": "object",
@@ -2172,6 +1786,17 @@
             "type": "boolean",
             "title": "Stream",
             "default": false
+          },
+          "fallback_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Model"
           }
         },
         "type": "object",
@@ -2215,6 +1840,17 @@
           },
           "context": {
             "$ref": "#/components/schemas/ContextInfo"
+          },
+          "fallback_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback From"
           }
         },
         "type": "object",
@@ -3421,6 +3057,18 @@
         },
         "type": "object",
         "title": "VirtualKeyUpdate"
+      }
+    },
+    "securitySchemes": {
+      "VirtualKey": {
+        "type": "http",
+        "description": "Tenant virtual key: paste the `vk-...` key without `Bearer`",
+        "scheme": "bearer"
+      },
+      "AdminKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Admin-Key"
       }
     }
   }

@@ -16,7 +16,11 @@ from llm_gateway.apps.inference.schemas import (
     ModelList,
     openai_usage,
 )
-from llm_gateway.apps.inference.services import GatewayCall, prime_stream
+from llm_gateway.apps.inference.services import (
+    GatewayCall,
+    fallback_headers,
+    prime_stream,
+)
 from llm_gateway.apps.tenants.dependencies import AuthDep
 from llm_gateway.core.config import get_settings
 from llm_gateway.core.dependencies import AsyncSessionDep
@@ -60,7 +64,10 @@ async def chat_completions(
     payload: ChatCompletionRequest, auth: AuthDep, session: AsyncSessionDep
 ):
     call = await GatewayCall.prepare(
-        auth=auth, model_name=payload.model, session=session
+        auth=auth,
+        model_name=payload.model,
+        session=session,
+        fallback_model_name=payload.fallback_model,
     )
     messages = [m.to_chat_message() for m in payload.messages]
     max_tokens = (
@@ -83,7 +90,8 @@ async def chat_completions(
                 "id": completion_id,
                 "object": "chat.completion",
                 "created": created,
-                "model": payload.model,
+                # Like OpenAI: the model that actually answered
+                "model": call.model.name,
                 "choices": [
                     {
                         "index": 0,
@@ -96,7 +104,7 @@ async def chat_completions(
                 ],
                 "usage": openai_usage(result.usage),
             },
-            headers=headers,
+            headers=headers | fallback_headers(call),
         )
 
     events = await prime_stream(
@@ -110,7 +118,7 @@ async def chat_completions(
             "id": completion_id,
             "object": "chat.completion.chunk",
             "created": created,
-            "model": payload.model,
+            "model": call.model.name,
             "choices": [
                 {
                     "index": 0,
@@ -140,6 +148,9 @@ async def chat_completions(
             yield f"data: {json.dumps(err)}\n\n"
         yield "data: [DONE]\n\n"
 
+    # prime_stream already ran: any fallback has happened by now
     return StreamingResponse(
-        sse(), media_type="text/event-stream", headers=headers
+        sse(),
+        media_type="text/event-stream",
+        headers=headers | fallback_headers(call),
     )

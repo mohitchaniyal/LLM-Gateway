@@ -119,7 +119,7 @@ Steps, in the order the code runs them
 2. **Resolve the model**: the request's `model` is a `vendor_models.name`.
    Not in the key's `allowed_models` → **403**; unknown or vendor inactive →
    **404**. The vendor's name picks the adapter (`openai`, `anthropic`,
-   `mock`).
+   `nvidia`, `groq`, `cohere`, `mock`).
 3. **Budget**: month-to-date spend from Redis is compared with the tenant's
    `monthly_budget_usd` → **402** when exhausted.
 4. **Rate limit**: one Lua script atomically checks and increments the
@@ -290,7 +290,7 @@ erDiagram
 
     vendors {
         int id PK
-        string name UK "openai|anthropic|mock"
+        string name UK "openai|anthropic|nvidia|groq|cohere|mock"
         string api_key "Fernet-encrypted"
         bool is_active
     }
@@ -426,7 +426,10 @@ short-lived by design.
   (corrected afterwards) and history trimming (with a safety margin).
 - **Spend re-sync** overwrites the Redis counter with Postgres, which may lag
   by the few requests still in the queue.
-- **No provider fallback or retries** on upstream errors yet.
+- **Fallback is per request and single-step.** A client names one
+  `fallback_model` ([details](api.md#fallback-model)); there's no admin-set
+  default, no chain, and no retry of the same model. A stream that fails
+  after its first token is not retried.
 - **Prometheus metrics are per API process.** Run one uvicorn process per
   container and scrape every container (see [deployment](deployment.md#scaling)).
 - **Provider HTTP spans** are siblings of the `llm.call` span, not children
@@ -443,7 +446,7 @@ src/llm_gateway/
     db.py                 Sync/async engines (writer + reader), sessions
     redis.py              Async (API) and sync (worker) Redis clients
     security.py           Fernet encryption, virtual-key generation/hashing, admin check
-    llm.py                Provider adapters (OpenAI, Anthropic, mock), streaming events
+    llm.py                Provider adapters (OpenAI, Anthropic, NVIDIA, Groq, Cohere, mock)
     telemetry.py          Tracing setup, Prometheus metrics, JSON logging
   apps/
     config/               Vendors, tiers, models + pricing           (admin API)

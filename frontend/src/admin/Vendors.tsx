@@ -10,7 +10,16 @@ import {
 } from "../components/ui";
 import { fmtNum, fmtUsd } from "../format";
 
-const PROVIDERS = ["openai", "anthropic", "mock"];
+const PROVIDERS = ["openai", "anthropic", "nvidia", "groq", "cohere", "mock"];
+
+const KEY_HINTS: Record<string, string> = {
+  openai: "sk-…",
+  anthropic: "sk-ant-…",
+  nvidia: "nvapi-…",
+  groq: "gsk_…",
+  cohere: "Cohere API key",
+  mock: "—",
+};
 
 export function Vendors() {
   const vendors = useAsync(() => admin<Vendor[]>("/config/vendors"));
@@ -19,7 +28,7 @@ export function Vendors() {
     <div className="page">
       <PageHead
         title="Vendors & models"
-        subtitle="A vendor's name picks its adapter: openai, anthropic or mock (echo, for testing). Prices are USD per million tokens."
+        subtitle="A vendor's name picks its adapter: openai, anthropic, nvidia, groq, cohere or mock (echo, for testing). Prices are USD per million tokens."
       />
       <NewVendor onCreated={vendors.reload} existing={vendors.data ?? []} />
       <ErrorBanner error={vendors.error} />
@@ -81,7 +90,7 @@ function NewVendor({
             type="password"
             value={key}
             onChange={(e) => setKey(e.target.value)}
-            placeholder={chosen === "mock" ? "—" : "sk-…"}
+            placeholder={KEY_HINTS[chosen] ?? "API key"}
             required={chosen !== "mock"}
             autoComplete="off"
           />

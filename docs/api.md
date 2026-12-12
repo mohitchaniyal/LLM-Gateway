@@ -32,6 +32,12 @@ A virtual key identifies **one tenant** and carries that key's limits: allowed
 models, requests per minute (RPM), tokens per minute (TPM) and an optional
 expiry. The tenant carries the monthly budget.
 
+**Swagger UI (`/docs`):** click **Authorize** and paste the key into
+**VirtualKey** (just `vk-…`, without `Bearer`) or **AdminKey**. The
+endpoints have no header field of their own: Swagger UI never sends a header
+parameter named `Authorization`, so the keys are declared as security
+schemes instead.
+
 ## Conventions
 
 - **JSON** request and response bodies; `Content-Type: application/json`.
@@ -91,6 +97,7 @@ reply = client.chat.completions.create(
 | `max_completion_tokens` / `max_tokens` | int > 0 | no | Default `DEFAULT_MAX_TOKENS` (1024) |
 | `temperature` | number 0–2 | no | Omitted upstream when not set |
 | `stream` | bool | no | Default `false` |
+| `fallback_model` | string | no | Gateway extension. Tried once if `model` fails before answering; see [Fallback model](#fallback-model). OpenAI SDKs: pass it with `extra_body` |
 
 **Response** (`200`, header `X-Request-Id`)
 
@@ -143,6 +150,7 @@ How history is trimmed and summarized is described in
 | `max_tokens` | int > 0 | no | Default 1024 |
 | `temperature` | number 0–2 | no | |
 | `stream` | bool | no | Default `false` |
+| `fallback_model` | string | no | Tried once if `model` fails before answering; see [Fallback model](#fallback-model). The response then has `"fallback_from": "<model>"` |
 
 **Start a conversation**
 
@@ -217,6 +225,60 @@ data: {"type": "done", "finish_reason": "stop", "usage": {"input_tokens": 57, "o
 Errors: 400 (message too long for the model), 401, 402, 403, 404, 409, 422,
 429, 502.
 
+### Fallback model
+
+Both chat endpoints take an optional `fallback_model`. If `model` fails, the
+gateway sends the same request to the fallback once:
+
+```bash
+curl localhost:8000/v1/chat -H "Authorization: Bearer $VK" \
+  -H 'Content-Type: application/json' \
+  -d '{"model": "gpt-6-luna", "fallback_model": "llama-3.3-70b-versatile",
+       "message": "Hi"}'
+```
+
+```python
+client.chat.completions.create(
+    model="gpt-6-luna",
+    messages=[{"role": "user", "content": "Hi"}],
+    extra_body={"fallback_model": "llama-3.3-70b-versatile"},
+)
+```
+
+**When it falls back**
+
+| Upstream result for `model` | Falls back? | Why |
+|---|---|---|
+| 429, 5xx, timeout, connection failure | Yes | Outage or overload |
+| 401 / 403 | Yes | The gateway's vendor key is broken, not the caller's request |
+| 404 | Yes | The provider no longer serves that model |
+| 400, 413, 422 | **No** | The request itself is invalid; another model would likely reject it too, and retrying would hide the bug |
+| Failure **after streaming started** | **No** | Tokens already reached the client and can't be taken back. The stream ends with an error event, as without a fallback |
+
+Non-streaming requests can fall back even if the primary failed halfway
+through its answer, because nothing has been sent yet; the partial answer
+is discarded.
+
+**Rules and effects**
+
+- The fallback is checked **up front** like `model`: it must exist (else
+  **404**) and be allowed for the key (else **403**), even if it ends up
+  unused. It must differ from `model` (else **422**).
+- **One** fallback attempt, no chains or retries of the same model.
+- **Context:** conversation history is trimmed to fit the **smaller** of the
+  two context windows, because either model may answer.
+- **Response:** `model` is the model that answered. Headers: `X-Model`
+  always, `X-Fallback-From: <model>` when the fallback answered. `/v1/chat`
+  also returns `fallback_from` in the body (and in the stream's `start`
+  event).
+- **Billing and logs:** each attempt is logged. The failed attempt keeps the
+  request id, with status `error` and no cost. The answer is logged as
+  `<request id>-fallback`, billed at the fallback model's prices. The saved
+  conversation message records the fallback model.
+- **Observability:** metric `llm_fallbacks_total{tenant, from_model,
+  to_model}`; the request's trace holds both `llm.call` spans, and the
+  server span gets `llm.fallback_model` and, if used, `llm.fallback_from`.
+
 ### Conversations
 
 All are scoped to the key's tenant.
@@ -288,11 +350,28 @@ All paths are under `/api/v1` and need `X-Admin-Key`.
 
 ### Vendors, tiers and models
 
-A **vendor** is a provider account. Its `name` selects the adapter:
-`openai`, `anthropic`, or `mock` (an echo provider for testing; no key
-needed). **Tiers** group models (e.g. `default`, `premium`). **Models** carry
-prices in USD per million tokens and a context window. The `model` that
-clients send is the model's `name`.
+A **vendor** is a provider account. Its `name` selects the adapter (see
+[Providers](#providers)). **Tiers** group models (e.g. `default`,
+`premium`). **Models** carry prices in USD per million tokens and a context
+window. The `model` that clients send is the model's `name`, exactly as the
+provider spells it.
+
+#### Providers
+
+| Vendor `name` | Upstream API | Key | Example model names | Token usage |
+|---|---|---|---|---|
+| `openai` | `api.openai.com/v1/chat/completions` | `sk-…` | `gpt-4o-mini` | Reported (cached tokens split out) |
+| `anthropic` | `api.anthropic.com/v1/messages` | `sk-ant-…` | `claude-sonnet-5-5` | Reported (cache reads/writes split out) |
+| `nvidia` | `integrate.api.nvidia.com/v1/chat/completions` (hosted NIM) | `nvapi-…` | `meta/llama-3.3-70b-instruct`, `nvidia/llama-3.1-nemotron-70b-instruct` | **Estimated** (NIM sends no usage when streaming) |
+| `groq` | `api.groq.com/openai/v1/chat/completions` | `gsk_…` | `llama-3.3-70b-versatile` | Reported |
+| `cohere` | `api.cohere.com/v2/chat` (native v2) | Cohere key | `command-a-03-2025`, `command-r-plus` | Reported (`billed_units`) |
+| `mock` | none (echo) | any / none | anything | Estimated |
+
+Estimated usage uses ~4 characters per token, so costs for those vendors
+are approximate. Look up each model's context window and limits in the
+provider's console; NVIDIA-hosted models often cap `max_tokens` at 4096,
+and the provider rejects larger values with a 400 that the gateway passes
+through.
 
 | Method & path | Body | Response |
 |---|---|---|

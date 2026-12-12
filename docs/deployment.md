@@ -111,8 +111,10 @@ ALTER ROLE gateway SET search_path TO llm_gateway, public;
 
 Use the admin panel (`/ui/admin`) or the API ([reference](api.md#admin-api-admin-key)):
 
-1. **Vendors & models** → add a vendor (`openai`, `anthropic`, or `mock`
-   for testing), a tier, and models with their prices and context windows.
+1. **Vendors & models** → add a vendor (`openai`, `anthropic`, `nvidia`,
+   `groq`, `cohere`, or `mock` for testing), a tier, and models with their
+   prices and context windows. See [Providers](api.md#providers) for each
+   vendor's model names.
 2. **Tenants** → create a tenant, optionally with a monthly budget.
 3. Open the tenant → **Keys** → create a virtual key. Copy it; it is shown
    once.
