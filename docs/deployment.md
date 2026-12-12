@@ -159,11 +159,23 @@ docker compose up -d --scale api=3 --scale worker=2
 Then list each API container as a Prometheus target, or use Docker or
 Kubernetes service discovery.
 
-Rough sizing: the gateway adds a few milliseconds per request (Redis
-round-trips and one or two small queries); end-to-end latency is dominated by
-the provider. Provider calls are async I/O, so one API process holds many
-concurrent streams; the limits are usually the provider rate limits and the
-database connection pool.
+Rough sizing: the gateway adds about 10–20 ms per request (Redis
+round-trips and a few small queries); end-to-end latency is dominated by the
+provider. Requests give their database connection back before calling the
+provider, so one API process holds many concurrent streams, not just as many
+as its connection pool (15).
+
+Measured on a laptop (8 CPUs, one API process, mock provider, non-streaming):
+
+| Provider reply time | Concurrent requests | Throughput | Median latency |
+|---|---|---|---|
+| ~0.13 s | 30 | ~120 req/s | 235 ms |
+| ~0.85 s | 60 | ~63 req/s | 845 ms |
+| ~0.85 s | 120 | ~109 req/s | 1.0 s |
+
+With fast replies, one process tops out at about 120 req/s on CPU; add API
+processes or containers to go further. With real models, the usual limits
+are the providers' own rate limits.
 
 ## Production checklist
 

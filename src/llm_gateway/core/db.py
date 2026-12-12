@@ -48,6 +48,16 @@ def async_session() -> AsyncSession:
     return AsyncSession(get_async_engine(), expire_on_commit=False)
 
 
+async def release_connection(session: AsyncSession) -> None:
+    """End the session's transaction and give its connection back to the
+    pool. Call before slow I/O such as an LLM call: otherwise the request
+    holds an idle connection for the whole call, and the pool (15 per
+    process) caps concurrent requests at 15. Objects already loaded stay
+    readable (detached); the session can still be used, and will check out
+    a new connection if it is."""
+    await session.close()
+
+
 async def get_async_session() -> AsyncGenerator[AsyncSession, None]:
     async with async_session() as session:
         yield session

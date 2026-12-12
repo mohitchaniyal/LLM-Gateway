@@ -2,6 +2,7 @@
 resolve model -> budget -> rate limit -> provider call -> finalize
 (metrics, spend, TPM reconcile, usage event to Celery)."""
 
+import json
 import logging
 import time
 import uuid
@@ -237,6 +238,13 @@ class GatewayCall:
         except ProviderError as exc:
             error = f"{exc.status_code}: {exc.message}"
             raise
+        except json.JSONDecodeError as exc:
+            # A provider changed its stream format: an upstream fault, so
+            # 502 (and fallback-eligible), not an internal 500.
+            error = f"502: unreadable provider response: {exc}"
+            raise ProviderError(
+                502, f"Unreadable response from {self.vendor.name}: {exc}"
+            ) from exc
         except httpx.TransportError as exc:
             # Timeouts and connection failures: an upstream problem like
             # any other, so they map to 502/504 and can trigger fallback.

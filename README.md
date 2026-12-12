@@ -145,12 +145,14 @@ Docker stack (real Postgres, RabbitMQ, Celery, Jaeger).
 
 | File | Covers |
 |---|---|
-| `test_llm_providers.py` | OpenAI/Anthropic SSE parsing, usage normalisation, request shape, errors |
+| `test_llm_providers.py` | OpenAI/Anthropic/NVIDIA/Groq/Cohere stream parsing, usage normalisation, request shape, errors |
 | `test_ratelimit.py` | RPM/TPM windows, Retry-After, reconcile, budgets, conversation lock |
 | `test_conversation_services.py` | context building, truncation, summaries, saving turns, summary queueing |
 | `test_api.py` | auth, admin, key revocation, `/v1/chat/completions`, `/v1/chat`, isolation, 409/429/402/502 |
 | `test_pure_helpers.py` | pricing, schema conversion, error mapping, key hashing/encryption |
 | `test_ui_and_self_service.py` | `/v1/me`, `/v1/usage` scoping, admin usage, serving the UI (SPA fallback, no path traversal) |
+| `test_fallback.py` | `fallback_model`: when it switches and when not, logging, billing, saved model, context window |
+| `test_connection_release.py` | no database connection is held while the provider is generating |
 
 ## Layout
 

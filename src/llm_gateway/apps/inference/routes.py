@@ -23,6 +23,7 @@ from llm_gateway.apps.inference.services import (
 )
 from llm_gateway.apps.tenants.dependencies import AuthDep
 from llm_gateway.core.config import get_settings
+from llm_gateway.core.db import release_connection
 from llm_gateway.core.dependencies import AsyncSessionDep
 from llm_gateway.core.llm import Delta
 
@@ -69,6 +70,8 @@ async def chat_completions(
         session=session,
         fallback_model_name=payload.fallback_model,
     )
+    # All database reads are done: don't hold a connection during the call
+    await release_connection(session)
     messages = [m.to_chat_message() for m in payload.messages]
     max_tokens = (
         payload.max_completion_tokens
